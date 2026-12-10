@@ -78,8 +78,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .grp{padding:12px 0;border-top:1px solid var(--line);font-size:15px}
 .grp b{font-family:"Barlow Condensed";font-size:22px}
 .warn{color:var(--work);font-weight:600}
-.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;padding:12px 0}
-.names input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.stn{border-top:1px solid var(--line)}.stn:first-child{border-top:0}
+.stn>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}.stn>summary::-webkit-details-marker{display:none}
+.sn{flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:800 18px "Barlow Condensed"}
+.stt{flex:1;line-height:1.25}.stt b{display:block;font-weight:700}.stt small{display:block;color:var(--mute);font-size:13px}
+.mv{display:flex;gap:6px;flex:none}.mv button{width:44px;background:var(--bg);border:1px solid var(--line);font-size:20px;font-weight:700}.mv button:disabled{opacity:.3}
+.stb{padding:2px 0 16px 46px}.stb label,.lbl{display:block;font-weight:600;font-size:14px;margin:8px 0 4px}.stb .txt{margin:4px 0 0}
+.lnk{display:inline-block;margin-top:6px;font-weight:600;color:var(--work)}.lnk[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 12px;border-radius:19px;background:var(--bg);border:1px solid var(--line);font-size:14px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--work);border-color:var(--work);color:#fff}
+@media(max-width:480px){.stb{padding-left:0}}
 select,input[type=range]{width:100%;min-height:44px}
 select{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
 </style>
@@ -101,8 +109,9 @@ select{border:1px solid var(--line);border-radius:10px;background:var(--bg);padd
 <p class="note">Ljud: tick under nedräkning (de sista 3 högre) · lång dubbelton = kör · röst/pip = halvtid · fallande ton = vila börjar · tre långa = klart.</p></section>
 <style>.txt{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;margin-bottom:8px}.tbtn{width:100%;background:var(--ink);color:var(--bg);font-weight:700;margin:4px 0 14px}</style>
 <section class="sec"><h2>Spelare</h2><div class="card"><div id="gGrp"></div><div class="grp" id="grpOut"></div></div></section>
-<section class="sec"><h2>Stationer</h2><div class="card"><div class="names" id="names"></div></div>
-  <p class="note">Valfritt – namnen visas på skärmen under passet.</p></section>
+<section class="sec"><h2>Stationer</h2><div class="card" id="gStnOpt"></div><div class="card" style="margin-top:10px"><div id="names"></div></div>
+  <datalist id="eqList"><option value="Kroppsvikt"><option value="Kettlebell"><option value="Hantlar"><option value="Gummiband"><option value="Miniband"><option value="Medicinboll"><option value="Bänk"><option value="Box"><option value="Matta"><option value="Skivstång"><option value="Koner"></datalist>
+  <p class="note">Tryck på en station för att fylla i detaljer. Flytta med pilarna. Övning, utrustning och kroppsdel visas på skärmen under passet.</p></section>
 <section class="sec"><h2>Ljud</h2><div class="card">
   <div class="f"><label for="vol">Volym på signalerna</label></div>
   <input type="range" id="vol" min="0.4" max="2.5" step="0.1" style="margin-bottom:8px">
@@ -141,6 +150,7 @@ body.on{background:var(--ph,var(--work))}body.on .wrap{display:none}
     <div class="rbar"><i id="rProg"></i></div>
     <div id="rWhat"></div>
     <div id="rMeta"></div>
+    <div id="rInfo" style="font-size:17px;margin-top:8px;opacity:.95"></div>
     <div id="rNext"></div>
   </div>
   <div class="rbtn"><button id="bPrev">◀ Bakåt</button><button id="bPause">PAUS</button><button id="bNext">Hoppa ▶</button></div>
@@ -160,7 +170,14 @@ if(!C.v3){C.vsrc='builtin';C.v3=1}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}};
 const $=id=>document.getElementById(id);
 const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
-const nm=i=>String(C.names[i]||'').trim()||'Station '+(i+1);
+if(!Array.isArray(C.stations))C.stations=(C.names||[]).map(n=>({name:n||''}));
+const BODY=['Ben','Säte','Höft','Bål','Rygg','Bröst','Axlar','Armar','Vader','Hela kroppen'];
+const S=i=>{while(C.stations.length<=i)C.stations.push({});return C.stations[i]};
+const tr=v=>String(v||'').trim();
+const okUrl=u=>/^https?:\/\/\S+$/i.test(tr(u));
+const useVar=(i,r)=>r>0&&C.varR2&&tr(S(i).vName);
+const nm=(i,r=0)=>useVar(i,r)?tr(S(i).vName)+' (variation)':tr(S(i).name)||'Station '+(i+1);
+const info=i=>{const s=S(i),b=(s.body||[]).join(', ');return [tr(s.equip),b].filter(Boolean).join(' · ')};
 const F=[
  {k:'work',g:'gTid',l:'Arbete',h:'Tid per övning/sida',u:'s',min:5,max:600,st:1},
  {k:'sw',g:'gTid',l:'Vila mellan sidorna',h:'Byt sida/ben eller upprepa',u:'s',min:0,max:300,st:1},
@@ -174,7 +191,7 @@ const F=[
  {k:'cdWork',g:'gSig',l:'Nedräkning i slutet av övningen',h:'Sista sekunderna av arbetet',u:'s',min:0,max:10,st:1},
  {k:'cdSw',g:'gSig',l:'Nedräkning före nästa sida',h:'Sista sekunderna av vilan mellan sidorna',u:'s',min:0,max:15,st:1},
  {k:'players',g:'gGrp',l:'Antal spelare',h:'En grupp per station – storleken räknas ut',min:1,max:80,st:1}];
-const T=[{k:'half',g:'gSig',l:'Signal vid halvtid',h:'Pip, sedan rösten – klar precis på halvtid'},{k:'restVoice',g:'gSig',l:'Röst vid vila',h:'”Rest” mellan sidorna, ”Rest. Change station.” vid byte'},{k:'nsv',g:'gSig',l:'Reservläge för tänd skärm',h:'Används bara om iOS vägrar hålla skärmen tänd. Kan pausa musiken.'},{k:'mbl',g:'gUpp',l:'Bytesvila även före längre vilan',h:'Av = längre vilan ersätter sista bytet i varvet'}];
+const T=[{k:'half',g:'gSig',l:'Signal vid halvtid',h:'Pip, sedan rösten – klar precis på halvtid'},{k:'restVoice',g:'gSig',l:'Röst vid vila',h:'”Rest” mellan sidorna, ”Rest. Change station.” vid byte'},{k:'nsv',g:'gSig',l:'Reservläge för tänd skärm',h:'Används bara om iOS vägrar hålla skärmen tänd. Kan pausa musiken.'},{k:'varR2',g:'gStnOpt',l:'Använd variationen i varv 2',h:'Av = variationen är en reserv som bara visas här'},{k:'mbl',g:'gUpp',l:'Bytesvila även före längre vilan',h:'Av = längre vilan ersätter sista bytet i varvet'}];
 for(const f of F)$(f.g).insertAdjacentHTML('beforeend',`<div class="f"><label for="i_${f.k}">${f.l}${f.h?`<small>${f.h}</small>`:''}</label><div class="step"><button data-k="${f.k}" data-d="-1" aria-label="Minska">−</button><input id="i_${f.k}" class="num" inputmode="numeric" data-k="${f.k}"><button data-k="${f.k}" data-d="1" aria-label="Öka">+</button><span class="u">${f.u||''}</span></div></div>`);
 for(const t of T)$(t.g).insertAdjacentHTML('beforeend',`<div class="f"><label for="i_${t.k}">${t.l}<small>${t.h}</small></label><input type="checkbox" class="tg" id="i_${t.k}" data-t="${t.k}"></div>`);
 const clamp=(f,v)=>Math.min(f.max,Math.max(f.min,Math.round(+v||0)));
@@ -184,10 +201,31 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest('.step butt
 ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,stopHold));
 document.addEventListener('click',e=>{const b=e.target.closest('.step button');if(!b)return;if(held){held=false;return}bump(b)});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.k){const f=F.find(x=>x.k==el.dataset.k);C[f.k]=clamp(f,el.value);update()}else if(el.dataset.t){C[el.dataset.t]=el.checked;update()}});
-$('names').addEventListener('input',e=>{const i=+e.target.dataset.i;C.names[i]=e.target.value;save()});
+let openSet=new Set();
+function stSub(i){const s=S(i),x=[info(i)];if(tr(s.vName))x.push('Variation: '+tr(s.vName));return x.filter(Boolean).join(' · ')||'Ingen info ännu'}
+function renderStations(skip){const box=$('names');if(!skip)box.querySelectorAll('details').forEach(d=>{if(d.open)openSet.add(S(+d.dataset.i));else openSet.delete(S(+d.dataset.i))});
+ box.innerHTML=Array.from({length:C.st},(_,i)=>`<details class="stn" data-i="${i}"><summary><span class="sn">${i+1}</span><span class="stt"><b></b><small></small></span><span class="mv"><button type="button" data-mv="-1" aria-label="Flytta upp" ${i==0?'disabled':''}>↑</button><button type="button" data-mv="1" aria-label="Flytta ner" ${i==C.st-1?'disabled':''}>↓</button></span></summary>
+ <div class="stb"><label>Övning<input class="txt" data-f="name" placeholder="Station ${i+1}"></label>
+ <label>Länk – Instagram, YouTube …<input class="txt" data-f="link" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><a class="lnk" data-l="link" target="_blank" rel="noopener" hidden>Öppna länken ↗</a>
+ <label>Utrustning<input class="txt" data-f="equip" list="eqList" placeholder="t.ex. Kettlebell 12 kg"></label>
+ <div class="lbl">Kroppsdel som tränas</div><div class="chips">${BODY.map(b=>`<button type="button" data-b="${b}" aria-pressed="false">${b}</button>`).join('')}</div>
+ <label>Variation / reserv<input class="txt" data-f="vName" placeholder="t.ex. lättare eller svårare variant"></label>
+ <label>Länk till variationen<input class="txt" data-f="vLink" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><a class="lnk" data-l="vLink" target="_blank" rel="noopener" hidden>Öppna länken ↗</a></div></details>`).join('');
+ box.querySelectorAll('details').forEach(d=>{const i=+d.dataset.i,s=S(i);d.open=openSet.has(s);
+  d.querySelectorAll('[data-f]').forEach(el=>{el.value=s[el.dataset.f]||''});
+  d.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',(s.body||[]).includes(b.dataset.b)));
+  fillSt(d,i)})}
+function fillSt(d,i){const s=S(i);d.querySelector('.stt b').textContent=tr(s.name)||'Station '+(i+1);d.querySelector('.stt small').textContent=stSub(i);
+ d.querySelectorAll('[data-l]').forEach(a=>{const u=tr(s[a.dataset.l]);a.hidden=!okUrl(u);if(okUrl(u))a.href=u;else a.removeAttribute('href')})}
+$('names').addEventListener('input',e=>{const el=e.target,f=el.dataset.f;if(!f)return;const d=el.closest('details'),i=+d.dataset.i;S(i)[f]=el.value;save();fillSt(d,i)});
+$('names').addEventListener('click',e=>{const mv=e.target.closest('[data-mv]'),bb=e.target.closest('[data-b]');
+ if(mv){e.preventDefault();const i=+mv.closest('details').dataset.i,j=i+ +mv.dataset.mv;if(j<0||j>=C.st)return;
+  $('names').querySelectorAll('details').forEach(d=>{if(d.open)openSet.add(S(+d.dataset.i));else openSet.delete(S(+d.dataset.i))});
+  const a=C.stations;[a[i],a[j]]=[a[j],a[i]];save();renderStations(true);const nd=$('names').querySelector(`details[data-i="${j}"] [data-mv="${mv.dataset.mv}"]`)||$('names').querySelector(`details[data-i="${j}"] summary`);nd&&nd.focus();return}
+ if(bb){const d=bb.closest('details'),i=+d.dataset.i,s=S(i),b=bb.dataset.b;s.body=(s.body||[]).includes(b)?s.body.filter(x=>x!==b):[...(s.body||[]),b];bb.setAttribute('aria-pressed',s.body.includes(b));save();fillSt(d,i)}});
 $('vol').addEventListener('input',e=>{C.vol=+e.target.value;if(master)master.gain.value=C.vol;save()});
 $('mode').addEventListener('change',e=>{C.mode=e.target.value;try{if(navigator.audioSession)navigator.audioSession.type=C.mode}catch(x){}save()});
-$('bReset').onclick=()=>{const n=C.names;C={...D,names:n,vol:C.vol,mode:C.mode};update()};
+$('bReset').onclick=()=>{const n=C.stations;C={...D,stations:n,vol:C.vol,mode:C.mode};update()};
 
 function build(){const P=[];if(C.prep>0)P.push({t:'prep',d:C.prep});
  for(let r=0;r<C.rounds;r++)for(let s=0;s<C.st;s++){
@@ -212,9 +250,7 @@ function update(){save();
  else msg=`<b>${C.st}</b> grupper: ${nHi} med <b>${hi}</b> spelare och ${nLo} med <b>${lo}</b> spelare.`;
  msg+=` Varje spelare arbetar <b>${fmt(w)}</b>.`;
  $('grpOut').innerHTML=msg;
- const ex=[...$('names').querySelectorAll('input')];
- if(ex.length!=C.st)$('names').innerHTML=Array.from({length:C.st},(_,i)=>`<input data-i="${i}" placeholder="Station ${i+1}" aria-label="Namn station ${i+1}">`).join('');
- $('names').querySelectorAll('input').forEach((el,i)=>{if(document.activeElement!==el)el.value=C.names[i]||''})}
+ if($('names').querySelectorAll('details').length!=C.st){S(C.st-1);renderStations()}}
 
 /* ---------- ljud ---------- */
 let ac=null,master=null,live=[];
@@ -307,12 +343,12 @@ function render(){const p=P[i],e=el(),left=p.d-e;const R=$('run');R.dataset.t=p.
  const nw=P.slice(i+(p.t=='work'?0:1)).find(x=>x.t=='work');
  const side=x=>C.sets>1?` · ${C.sets==2?'sida':'gång'} ${x.k+1}/${C.sets}`:'';
  $('rPos').textContent=nw?`Varv ${nw.r+1}/${C.rounds}`:'';
- if(p.t=='work'){$('rWhat').textContent=nm(p.s);$('rMeta').textContent=`Station ${p.s+1}/${C.st}`+side(p)}
- else if(nw){$('rWhat').textContent='Nästa: '+nm(nw.s);$('rMeta').textContent=`Station ${nw.s+1}/${C.st}`+side(nw)}
- else{$('rWhat').textContent='Sista!';$('rMeta').textContent=''}
+ if(p.t=='work'){$('rWhat').textContent=nm(p.s,p.r);$('rMeta').textContent=`Station ${p.s+1}/${C.st}`+side(p);$('rInfo').textContent=info(p.s)}
+ else if(nw){$('rWhat').textContent='Nästa: '+nm(nw.s,nw.r);$('rMeta').textContent=`Station ${nw.s+1}/${C.st}`+side(nw);$('rInfo').textContent=info(nw.s)}
+ else{$('rWhat').textContent='Sista!';$('rMeta').textContent=$('rInfo').textContent=''}
  const n=P[i+1];$('rNext').textContent=n?`Därefter: ${L[n.t].toLowerCase()} ${n.d} s`:'Därefter: klart'}
 function finish(){running=false;clearInterval(timer);const R=$('run');R.dataset.t='done';setPh('done');$('bAudio').hidden=true;$('rPhase').textContent=L.done;$('rTime').textContent=fmt(0);$('rProg').style.width='100%';
- $('rWhat').textContent='Bra jobbat!';$('rMeta').textContent=$('rNext').textContent=$('rPos').textContent='';$('rRem').textContent='0:00';
+ $('rWhat').textContent='Bra jobbat!';$('rInfo').textContent=$('rMeta').textContent=$('rNext').textContent=$('rPos').textContent='';$('rRem').textContent='0:00';
  $('bPause').hidden=$('bPrev').hidden=$('bNext').hidden=true;$('bStop').textContent='Tillbaka';sleepOK();$('rWake').textContent=''}
 $('bPause').onclick=()=>{if(!running)return;if(paused){t0=now()-pEl;paused=false;sched(i,pEl,false);$('bPause').textContent='PAUS'}else{pEl=now()-t0;paused=true;cancel();$('bPause').textContent='FORTSÄTT'}render()};
 $('bNext').onclick=()=>{if(!running)return;if(i<P.length-1)goTo(i+1);else{cancel();snd('done',0);finish()}};
